@@ -72,7 +72,11 @@ class Session(socketserver.StreamRequestHandler):
 
 
 def adb(*args):
-    return subprocess.run(["adb", *args], check=True, stdout=subprocess.PIPE, text=True, timeout=30).stdout
+    try:
+        return subprocess.run(["adb", *args], check=True, capture_output=True, text=True, timeout=30).stdout
+    except subprocess.CalledProcessError as error:
+        print(error.stdout, error.stderr, flush=True)
+        raise
 
 
 def screen():
@@ -154,8 +158,13 @@ def run(adapter):
     adb("shell", "wm", "dismiss-keyguard")
     apk = os.environ.get("OBD_APK", "app/build/outputs/apk/debug/app-debug.apk")
     adb("install", "-r", apk)
+    resolved = adb("shell", "cmd", "package", "resolve-activity", "--brief", "-a",
+                   "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER", "-p", PACKAGE)
+    entry = resolved.strip().splitlines()[-1]
+    assert entry in (f"{PACKAGE}/.ObdActivity", f"{PACKAGE}/{PACKAGE}.ObdActivity"), resolved
+    (OUT / "standalone-entry.txt").write_text(resolved, encoding="utf-8")
     launch = ("shell", "am", "start", "-W", "-a", "android.intent.action.MAIN", "-c",
-              "android.intent.category.LAUNCHER", "-f", "0x10200000", "-p", PACKAGE)
+              "android.intent.category.LAUNCHER", "-f", "0x10200000", "-n", entry)
     adb(*launch)
     nodes = await_screen("standalone-launch", "DriveBridge OBD", "Connect to adapter", *MISSING)
     editors = [node for node in nodes if node.get("class") == "android.widget.EditText"]
