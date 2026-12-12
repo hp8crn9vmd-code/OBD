@@ -1,0 +1,94 @@
+name: Build and test DriveBridge OBD
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-37.0 build-tools;37.0.0
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build and run unit tests
+        run: ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug
+      - name: Verify standalone app and prepare artifact
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk dist/DriveBridge-OBD-debug.apk
+          "$ANDROID_HOME/build-tools/37.0.0/aapt2" dump badging dist/DriveBridge-OBD-debug.apk > dist/APK-METADATA.txt
+          grep -F "package: name='com.drivebridge.obd'" dist/APK-METADATA.txt
+          grep -F "launchable-activity: name='com.drivebridge.obd.ObdActivity'" dist/APK-METADATA.txt
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose dist/DriveBridge-OBD-debug.apk
+          (cd dist && sha256sum DriveBridge-OBD-debug.apk > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DriveBridge-OBD-debug
+          path: dist/
+          if-no-files-found: error
+
+  emulator:
+    name: Standalone on Android API ${{ matrix.api }}
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - api: 36
+            system-image: '36'
+          - api: 37
+            system-image: '37.0'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: DriveBridge-OBD-debug
+          path: dist/
+      - name: Verify APK from the build job
+        run: (cd dist && sha256sum -c SHA256SUMS.txt)
+      - name: Enable emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Exercise the standalone app and simulated adapter
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          OBD_EXPECTED_API: ${{ matrix.api }}
+          OBD_APK: dist/DriveBridge-OBD-debug.apk
+        with:
+          # The installed tooling platform is separate from the booted system image.
+          api-level: 36
+          system-image-api-level: ${{ matrix.system-image }}
+          target: google_apis
+          arch: x86_64
+          channel: canary
+          emulator-boot-timeout: 1200
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim
+          disable-animations: true
+          script: python3 tools/qa/obd-wifi-smoke.py
+      - name: Save emulator evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: obd-standalone-api-${{ matrix.api }}-evidence
+          path: obd-evidence/
