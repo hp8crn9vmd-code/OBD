@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">DriveBridge OBD</string>
+    <string name="obd_intro">While parked, join the Wi-Fi network of your ELM327 adapter. Readings are requested while this screen is open.</string>
+    <string name="obd_ip">Adapter IPv4 address</string>
+    <string name="obd_port">Adapter TCP port</string>
+    <string name="obd_connect">Connect to adapter</string>
+    <string name="obd_disconnect">Disconnect</string>
+    <string name="obd_idle">Ready to connect</string>
+    <string name="obd_disconnected">Disconnected</string>
+    <string name="obd_connecting">Connecting and checking for ECU data…</string>
+    <string name="obd_live">Live ECU data</string>
+    <string name="obd_waiting">Waiting for current ECU data</string>
+    <string name="obd_invalid_endpoint">Enter the adapter’s local IPv4 address and a port from 1 to 65535.</string>
+    <string name="obd_no_wifi">No unique Wi-Fi route to the adapter. Check its network and address.</string>
+    <string name="obd_no_ecu">No supported ECU data. Check the adapter and the vehicle’s diagnostic state.</string>
+    <string name="obd_permission">Allow local network access to connect to the adapter.</string>
+    <string name="obd_connection_lost">Adapter connection ended. Check the adapter and connect again.</string>
+    <string name="obd_reading">%1$s · %2$s</string>
+    <string name="obd_speed">Vehicle speed</string>
+    <string name="obd_rpm">Engine speed</string>
+    <string name="obd_coolant">Coolant temperature</string>
+    <string name="obd_throttle">Throttle position</string>
+    <string name="obd_missing">Unavailable</string>
+    <string name="obd_kmh">%1$.0f km/h</string>
+    <string name="obd_rpm_value">%1$.0f rpm</string>
+    <string name="obd_celsius">%1$.0f °C</string>
+    <string name="obd_percent">%1$.1f%%</string>
+</resources>
